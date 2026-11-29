@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block icerik %}
+<div class="kart">
+  <h1>Yeni hizalama</h1>
+  <p class="aciklama">Bir protein dizisi ver. Sistem veritabanında HMMER ile akrabalarını arar, en güvenilir olanları seçer ve BioMatics ile hepsini alt alta hizalar.</p>
+
+  {% if hata %}<div class="hata-kutu">{{ hata }}</div>{% endif %}
+
+  <form method="post" action="/baslat" enctype="multipart/form-data">
+    <label for="dizi">Sorgu dizisi</label>
+    <textarea id="dizi" name="dizi" placeholder=">P68871 hemoglobin beta&#10;VHLTPEEKSAVTALWGKVNVDEVGGEALGRLL...">{{ metin }}</textarea>
+    <div class="ipucu">FASTA biçiminde ya da sadece harfler. Tek bir dizi olmalı.
+      <a href="#" id="ornek">Örnek dizi koy (insan hemoglobin beta)</a> &middot;
+      <label style="display:inline;font-weight:400"><a>ya da dosya seç</a> <input type="file" name="dosya" accept=".fasta,.fa,.txt" style="font-size:12.5px"></label>
+    </div>
+
+    <div class="izgara" style="margin-top:18px">
+      <div>
+        <label for="db">Veritabanı</label>
+        <select id="db" name="db">
+          {% for d in dbler %}<option value="{{ d.yol }}" {% if d.yol == ayar.db %}selected{% endif %}>{{ d.ad }} ({% if d.boyut_mb >= 1 %}{{ '%.0f'|format(d.boyut_mb) }} MB{% else %}{{ '%.0f'|format(d.boyut_mb*1000) }} KB{% endif %})</option>{% endfor %}
+        </select>
+        <div class="ipucu">Akrabaların aranacağı kütüphane. veri/ klasörüne konan .fasta dosyaları burada görünür.</div>
+      </div>
+      <div>
+        <label for="max_dizi">En fazla kaç akraba</label>
+        <input type="number" id="max_dizi" name="max_dizi" value="{{ ayar.max_dizi }}" min="1" max="500">
+        <div class="ipucu">BioMatics yavaş olduğu için 20–30 iyi bir başlangıç. 20 dizi, 150 harf yaklaşık 40 saniye.</div>
+      </div>
+      <div>
+        <label for="evalue">E-değeri eşiği</label>
+        <input type="text" id="evalue" name="evalue" value="{{ ayar.evalue }}">
+        <div class="ipucu">"Bu benzerlik tesadüf mü?" ölçüsü. Küçük = daha kesin akraba. 1e-5'ten büyük olanlar atılır.</div>
+      </div>
+    </div>
+
+    <details>
+      <summary>Gelişmiş ayarlar</summary>
+      <div class="izgara">
+        <div>
+          <label for="arac">Arama aracı</label>
+          <select id="arac" name="arac">
+            <option value="phmmer" {% if ayar.arac == 'phmmer' %}selected{% endif %}>phmmer (tek tur, hızlı)</option>
+            <option value="jackhmmer" {% if ayar.arac == 'jackhmmer' %}selected{% endif %}>jackhmmer (tekrarlı, uzak akrabalar)</option>
+          </select>
+          <div class="ipucu">jackhmmer bulduklarıyla "aile portresini" güncelleyip yeniden arar.</div>
+        </div>
+        <div>
+          <label for="tur">jackhmmer tur sayısı</label>
+          <input type="number" id="tur" name="tur" value="{{ ayar.jackhmmer_tur }}" min="1" max="10">
+        </div>
+        <div>
+          <label for="min_oran">En kısa (sorgunun katı)</label>
+          <input type="text" id="min_oran" name="min_oran" value="{{ ayar.min_uzunluk_orani }}">
+          <div class="ipucu">0.5 = sorgunun yarısından kısa olanlar atılır.</div>
+        </div>
+        <div>
+          <label for="max_oran">En uzun (sorgunun katı)</label>
+          <input type="text" id="max_oran" name="max_oran" value="{{ ayar.max_uzunluk_orani }}">
+          <div class="ipucu">2 = sorgunun iki katından uzun olanlar atılır.</div>
+        </div>
+        <div>
+          <label><input type="checkbox" name="biomatics" checked> BioMatics'i çalıştır</label>
+          <div class="ipucu">Kapalıysa sadece akrabalar toplanır ve input.fasta hazırlanır.</div>
+        </div>
+      </div>
+    </details>
+
+    <div style="margin-top:18px"><button type="submit">Başlat</button></div>
+  </form>
+</div>
+
+<div class="kart">
+  <h2>Son çalıştırmalar</h2>
+  {% if isler %}
+  <table>
+    <tr><th>Tarih</th><th>Sorgu</th><th>Seçilen akraba</th><th>Durum</th><th></th></tr>
+    {% for i in isler %}
+    <tr>
+      <td>{{ i.tarih }}</td><td class="mono">{{ i.sorgu }}</td>
+      <td>{{ i.secilen if i.secilen is not none else '' }}</td>
+      <td>
+        {% if i.durum == 'bitti' %}<span class="rozet iyi">bitti</span>
+        {% elif i.durum == 'hata' %}<span class="rozet kotu">hata</span>
+        {% elif i.durum in ('calisiyor', 'sirada') %}<span class="rozet sari">{{ 'çalışıyor' if i.durum == 'calisiyor' else 'sırada' }}</span>
+        {% else %}<span class="rozet">{{ i.durum }}</span>{% endif %}
+      </td>
+      <td><a href="/is/{{ i.id }}">Aç</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="aciklama" style="margin:0">Henüz çalıştırma yok.</p>{% endif %}
+</div>
+
+<script>
+  document.getElementById('ornek').addEventListener('click', e => {
+    e.preventDefault();
+    document.getElementById('dizi').value = {{ ornek|tojson }};
+  });
+</script>
+{% endblock %}
