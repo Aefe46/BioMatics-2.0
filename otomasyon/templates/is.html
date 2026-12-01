@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block baslik %}{{ is_id }} · BioMatics Otomasyon{% endblock %}
+{% block baslik %}{{ is_id }} · BioMatics Otomasyon<p class="ipucu" style="text-align:center">Veri kaynağı: <a href="https://www.uniprot.org">UniProt</a> (CC BY 4.0)</p>
+{% endblock %}
 {% block icerik %}
 <style>
   .adimlar { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
@@ -14,7 +15,9 @@
   .sayilar { display: flex; gap: 28px; flex-wrap: wrap; }
   .sayi b { display: block; font-size: 24px; }
   .sayi span { color: var(--soluk); font-size: 13px; }
-  .ust { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .ust { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .ust > div:first-child { flex: 1; min-width: 0; }
+  .ust > a, .ust > .secenek { flex: none; }
   .hiza-kutu { overflow-x: auto; border: 1px solid var(--cizgi); border-radius: 8px; }
   .hiza { font-family: var(--mono); font-size: 12.5px; line-height: 1.45; border-collapse: collapse; }
   .hiza td { padding: 0; border: 0; white-space: nowrap; }
@@ -62,8 +65,8 @@
 </div>
 
 <div class="kart gizli" id="isabet-kart">
-  <h2>HMMER'in bulduğu akrabalar</h2>
-  <p class="aciklama">En kesin akrabalar en üstte. "Durum" sütunu her dizinin neden seçildiğini ya da elendiğini gösterir.</p>
+  <h2>UniProt'tan gelen adaylar</h2>
+  <p class="aciklama">Sorguya en çok benzeyenler en üstte. "Durum" sütunu her dizinin neden seçildiğini ya da elendiğini gösterir.</p>
   <div style="max-height:420px;overflow:auto"><table id="isabetler"></table></div>
 </div>
 
@@ -82,8 +85,7 @@ const DOSYA_ACIKLAMA = {
   "input.fasta": "BioMatics'e giden diziler",
   "rapor.txt": "Rapor",
   "rapor.json": "Rapor (JSON)",
-  "hmmer_isabetler.tbl": "HMMER sonuç tablosu",
-  "hmmer_cikti.txt": "HMMER tam çıktı",
+  "sorgu.fasta": "Sorgu dizisi",
   "biomatics_konsol.txt": "BioMatics konsol çıktısı",
   "msa_debug.log": "BioMatics ayrıntılı kayıt",
 };
@@ -110,31 +112,35 @@ function adimlariCiz(d) {
 }
 
 function ozetCiz(d, r) {
-  if (!r) return;
+  if (!r || (d.durum === "hata" && !(r.sayilar || {}).aday)) return;
   document.getElementById("ozet-kart").classList.remove("gizli");
   const s = r.sayilar || {}, t = r.sureler || {};
   const toplam = d.bitis && d.baslangic ? d.bitis - d.baslangic : null;
   const kutular = [
-    [r.sorgu.uzunluk, "sorgu uzunluğu (harf)"],
-    [s.isabet, "HMMER'in bulduğu"],
+    [r.sorgu.uzunluk ?? "", "sorgu uzunluğu (harf)"],
+    [s.aday, "UniProt'tan gelen aday"],
     [s.secilen, "seçilen akraba"],
     [toplam != null ? sure(toplam) : "...", "toplam süre"],
   ];
   document.getElementById("sayilar").innerHTML = kutular.map(([b, a]) => `<div class="sayi"><b>${kacis(b ?? "")}</b><span>${a}</span></div>`).join("");
   document.getElementById("alt-baslik").textContent =
-    `${r.ayarlar.arac} · ${r.ayarlar.db.split("/").pop()} · E < ${r.ayarlar.evalue} · en fazla ${r.ayarlar.max_dizi} akraba`;
+    [r.sorgu.ad, r.sorgu.organizma, r.grup, r.uniprot_surumu ? "UniProt " + r.uniprot_surumu : null,
+     r.ayarlar.sadece_incelenmis ? "sadece Swiss-Prot" : "Swiss-Prot + TrEMBL",
+     `en az %${r.ayarlar.min_benzerlik} benzerlik`, `en fazla ${r.ayarlar.max_dizi} akraba`].filter(Boolean).join(" · ");
 }
 
-function isabetleriCiz(r) {
-  if (!r || !r.isabetler || !r.isabetler.length) return;
+function adaylariCiz(r) {
+  if (!r || !r.adaylar || !r.adaylar.length) return;
   document.getElementById("isabet-kart").classList.remove("gizli");
-  const satir = h => {
-    const sinif = h.durum === "seçildi" ? "iyi" : h.durum === "sınır doldu" ? "" : "sari";
-    return `<tr><td class="mono">${kacis(h.ad)}</td><td class="mono">${h.evalue.toExponential(1)}</td><td>${h.puan.toFixed(1)}</td>
-      <td>${h.uzunluk ?? ""}</td><td><span class="rozet ${sinif}">${kacis(h.durum || "")}</span></td><td>${kacis(h.aciklama || "")}</td></tr>`;
+  const satir = a => {
+    const sinif = a.durum === "seçildi" ? "iyi" : a.durum === "sınır doldu" ? "" : "sari";
+    return `<tr><td class="mono"><a href="https://www.uniprot.org/uniprotkb/${encodeURIComponent(a.kimlik)}" target="_blank" rel="noopener">${kacis(a.kimlik)}</a></td>
+      <td class="mono">${kacis(a.ad)}</td><td>${kacis(a.organizma || "")}</td>
+      <td>%${a.benzerlik.toFixed(1)}</td><td>${a.uzunluk}</td><td>${a.incelenmis ? "Swiss-Prot" : "TrEMBL"}</td>
+      <td><span class="rozet ${sinif}">${kacis(a.durum || "")}</span></td></tr>`;
   };
   document.getElementById("isabetler").innerHTML =
-    `<tr><th>Ad</th><th>E-değeri</th><th>Puan</th><th>Uzunluk</th><th>Durum</th><th>Açıklama</th></tr>` + r.isabetler.map(satir).join("");
+    `<tr><th>Kimlik</th><th>Ad</th><th>Organizma</th><th>Benzerlik</th><th>Uzunluk</th><th>Kayıt</th><th>Durum</th></tr>` + r.adaylar.map(satir).join("");
 }
 
 function hizalamaCiz(h) {
@@ -181,10 +187,12 @@ async function yenile() {
   else if (d.durum === "calisiyor" && !r) document.getElementById("alt-baslik").textContent = "Çalışıyor...";
   adimlariCiz(d);
   ozetCiz(d, r);
-  isabetleriCiz(r);
+  adaylariCiz(r);
   dosyalariCiz(veri.dosyalar);
   if (d.durum === "hata") {
     const h = document.getElementById("hata"); h.textContent = "Hata: " + d.hata; h.classList.remove("gizli");
+    const alt = document.getElementById("alt-baslik");
+    if (alt.textContent === "Yükleniyor...") alt.textContent = "Çalıştırma hata ile durdu.";
   }
   if (r && r.dogrulama && r.dogrulama.length) {
     const u = document.getElementById("dogrulama");
@@ -196,4 +204,5 @@ async function yenile() {
 }
 yenile();
 </script>
+<p class="ipucu" style="text-align:center">Veri kaynağı: <a href="https://www.uniprot.org">UniProt</a> (CC BY 4.0)</p>
 {% endblock %}

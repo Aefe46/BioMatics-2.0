@@ -1,5 +1,5 @@
 """
-BioMatics otomasyonu için web arayüzü.
+BioMatics otomasyonu için web arayüzü. Veriler UniProt API'sinden çekilir.
 
 Çalıştırma:
   python3 app.py                 -> http://127.0.0.1:5000
@@ -10,7 +10,6 @@ iki işi aynı anda çalıştırmak ikisini de yavaşlatır.
 """
 
 import argparse
-import glob
 import json
 import os
 import queue
@@ -23,10 +22,10 @@ from flask import Flask, abort, jsonify, redirect, render_template, request, sen
 from Bio import SeqIO
 
 import pipeline
+import uniprot
 
 app = Flask(__name__)
 AYAR = dict(pipeline.VARSAYILAN)
-VERI_KLASORU = os.path.join(pipeline.BURADA, "veri")
 
 is_kuyrugu = queue.Queue()
 
@@ -40,20 +39,6 @@ def isci():
             traceback.print_exc()  # hata zaten durum.json'a yazıldı
         finally:
             is_kuyrugu.task_done()
-
-
-def veritabanlari():
-    """veri/ klasöründeki FASTA dosyaları (indeks dosyaları hariç)."""
-    dosyalar = []
-    for yol in sorted(glob.glob(os.path.join(VERI_KLASORU, "*.fasta")) + glob.glob(os.path.join(VERI_KLASORU, "*.fa"))):
-        if "sorgu" in os.path.basename(yol):
-            continue
-        dosyalar.append({"yol": yol, "ad": os.path.basename(yol),
-                         "boyut_mb": os.path.getsize(yol) / 1e6})
-    if AYAR["db"] not in [d["yol"] for d in dosyalar] and os.path.isfile(AYAR["db"]):
-        dosyalar.insert(0, {"yol": AYAR["db"], "ad": os.path.basename(AYAR["db"]),
-                            "boyut_mb": os.path.getsize(AYAR["db"]) / 1e6})
-    return dosyalar
 
 
 def klasor_yolu(is_id):
@@ -90,54 +75,49 @@ def gecmis_isler(limit=15):
     return isler
 
 
+def sayfa(hata=None, form=None, kod=200):
+    return render_template("index.html", ayar=AYAR, isler=gecmis_isler(), hata=hata, form=form or {},
+                           uniprot_adresi=uniprot.TABAN), kod
+
+
 @app.route("/")
 def ana_sayfa():
-    ornek = open(os.path.join(VERI_KLASORU, "ornek_sorgu_HBB_HUMAN.fasta")).read()
-    return render_template("index.html", dbler=veritabanlari(), ayar=AYAR, isler=gecmis_isler(),
-                           ornek=ornek, hata=request.args.get("hata"), metin="")
+    return sayfa()
 
 
 @app.route("/baslat", methods=["POST"])
 def baslat():
-    metin = request.form.get("dizi", "")
-    dosya = request.files.get("dosya")
-    if dosya and dosya.filename:
-        metin = dosya.read().decode("utf-8", errors="replace")
-
-    def geri(hata):
-        return render_template("index.html", dbler=veritabanlari(), ayar=AYAR, isler=gecmis_isler(),
-                               ornek=open(os.path.join(VERI_KLASORU, "ornek_sorgu_HBB_HUMAN.fasta")).read(),
-                               hata=hata, metin=metin), 400
-
+    f = request.form
     try:
-        sorgu_ad, _ = pipeline.sorguyu_oku(metin)
+        kimlik = pipeline.kimligi_oku(f.get("kimlik", ""))
     except ValueError as e:
-        return geri(str(e))
+        return sayfa(str(e), f, 400)
 
-    izinli_db = {d["yol"] for d in veritabanlari()}
-    db = request.form.get("db", AYAR["db"])
-    if db not in izinli_db:
-        return geri("Geçersiz veritabanı seçimi.")
+    arama = f.get("arama", "uniref50")
+    if arama not in ("uniref50", "uniref90", "uniref100", "sorgu"):
+        return sayfa("Geçersiz arama türü.", f, 400)
+    if arama == "sorgu" and not f.get("ozel_sorgu", "").strip():
+        return sayfa("Özel UniProt sorgusu seçildi ama sorgu boş.", f, 400)
     try:
         ayar = {
             **AYAR,
-            "db": db,
-            "arac": request.form.get("arac", "phmmer") if request.form.get("arac") in ("phmmer", "jackhmmer") else "phmmer",
-            "jackhmmer_tur": max(1, min(10, int(request.form.get("tur", AYAR["jackhmmer_tur"])))),
-            "evalue": float(request.form.get("evalue", AYAR["evalue"])),
-            "max_dizi": max(1, min(500, int(request.form.get("max_dizi", AYAR["max_dizi"])))),
-            "min_uzunluk_orani": float(request.form.get("min_oran", AYAR["min_uzunluk_orani"])),
-            "max_uzunluk_orani": float(request.form.get("max_oran", AYAR["max_uzunluk_orani"])),
-            "biomatics_calistir": request.form.get("biomatics") == "on",
+            "arama": arama,
+            "ozel_sorgu": f.get("ozel_sorgu", "").strip(),
+            "sadece_incelenmis": f.get("incelenmis") == "on",
+            "max_aday": max(1, min(2000, int(f.get("max_aday", AYAR["max_aday"])))),
+            "min_benzerlik": max(0.0, min(100.0, float(f.get("min_benzerlik", AYAR["min_benzerlik"])))),
+            "max_dizi": max(1, min(500, int(f.get("max_dizi", AYAR["max_dizi"])))),
+            "min_uzunluk_orani": float(f.get("min_oran", AYAR["min_uzunluk_orani"])),
+            "max_uzunluk_orani": float(f.get("max_oran", AYAR["max_uzunluk_orani"])),
+            "biomatics_calistir": f.get("biomatics") == "on",
         }
     except ValueError:
-        return geri("Ayarlardan biri sayı değil.")
+        return sayfa("Ayarlardan biri sayı değil.", f, 400)
 
-    os.makedirs(ayar["runs_dir"], exist_ok=True)
-    klasor = pipeline.yeni_klasor(ayar, sorgu_ad)
-    with open(os.path.join(klasor, "durum.json"), "w", encoding="utf-8") as f:
-        json.dump({"durum": "sirada", "sorgu": sorgu_ad, "adimlar": [], "kuyruk": is_kuyrugu.qsize()}, f)
-    is_kuyrugu.put((klasor, metin, ayar))
+    klasor = pipeline.yeni_klasor(ayar, kimlik)
+    with open(os.path.join(klasor, "durum.json"), "w", encoding="utf-8") as fd:
+        json.dump({"durum": "sirada", "sorgu": kimlik, "adimlar": [], "kuyruk": is_kuyrugu.qsize()}, fd)
+    is_kuyrugu.put((klasor, kimlik, ayar))
     return redirect(url_for("is_sayfasi", is_id=os.path.basename(klasor)))
 
 
@@ -161,8 +141,7 @@ def is_durumu(is_id):
 
 
 INDIRILEBILIR = ["hizalama_sorgu_basta.fasta", "final_msa.fasta", "final_msa.a3m", "input.fasta",
-                 "rapor.txt", "rapor.json", "hmmer_isabetler.tbl", "hmmer_cikti.txt",
-                 "biomatics_konsol.txt", "msa_debug.log"]
+                 "sorgu.fasta", "rapor.txt", "rapor.json", "biomatics_konsol.txt", "msa_debug.log"]
 
 
 @app.route("/dosya/<is_id>/<ad>")
@@ -177,12 +156,11 @@ def main():
     p = argparse.ArgumentParser(description="BioMatics otomasyon arayüzü")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=5000)
-    p.add_argument("--db", default=AYAR["db"], help="Varsayılan veritabanı")
     p.add_argument("--biomatics", default=AYAR["biomatics"])
     p.add_argument("--runs-dir", default=AYAR["runs_dir"])
     p.add_argument("--cpu", type=int, default=AYAR["cpu"])
     a = p.parse_args()
-    AYAR.update(db=os.path.abspath(a.db), biomatics=os.path.abspath(a.biomatics),
+    AYAR.update(biomatics=os.path.abspath(a.biomatics),
                 runs_dir=os.path.abspath(a.runs_dir), cpu=a.cpu)
     threading.Thread(target=isci, daemon=True).start()
     print(f"Arayüz: http://{a.host}:{a.port}")

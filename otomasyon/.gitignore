@@ -1,5 +1,3 @@
 runs/
 bin/
-veri/*.sqlite
-veri/uniprot_*
 __pycache__/
