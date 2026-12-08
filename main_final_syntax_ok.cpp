@@ -357,17 +357,17 @@ vector<vector<double>> computeDistanceMatrix(const vector<string>& seqs) {
         int N = seqs.size();
         vector<vector<double>> D(N, vector<double>(N, 0.0));
         
-        // Precompute calculateEMD between single-letter columns (one-hot distributions),
-        // so the guide tree uses the same column distance as the alignment.
+        // Precompute one-hot EMD lookup: tanh(max(cost[i][j], -3.5)) for AA indices
         static vector<vector<double>> emd_lookup;
         if (emd_lookup.empty()) {
-            emd_lookup.assign(AA_SIZE, vector<double>(AA_SIZE, 0.0));
-            for (int i = 0; i < AA_SIZE; ++i) {
-                for (int j = 0; j < AA_SIZE; ++j) {
-                    vector<double> a(AA_SIZE, 0.0), b(AA_SIZE, 0.0);
-                    a[i] = 1.0;
-                    b[j] = 1.0;
-                    emd_lookup[i][j] = calculateEMD(a, b);
+            auto cost = getRealBlosumLogOddsMatrix();
+            emd_lookup.assign(cost.size(), vector<double>(cost[0].size(), 0.0));
+            for (size_t i = 0; i < cost.size(); ++i) {
+                for (size_t j = 0; j < cost[i].size(); ++j) {
+                    double c = cost[i][j];
+                    if (std::isnan(c) || std::isinf(c)) c = 0.0;
+                    c = std::max(c, -3.5);
+                    emd_lookup[i][j] = std::tanh(c);
                 }
             }
         }
@@ -929,8 +929,8 @@ int main(int argc, char** argv) {
     // Initialize log file first
     initializeLogFile();
     logInfo("Starting Multiple Sequence Alignment (MSA) program");
-    logInfo("Column distance: Wasserstein-" + to_string(WASSERSTEIN_ORDER) + " with BLOSUM62 ground distance");
-    cout << "Column distance: Wasserstein-" << WASSERSTEIN_ORDER << " (BLOSUM62)" << endl;
+    logInfo("Column distance: Wasserstein-" + to_string(WASSERSTEIN_ORDER));
+    cout << "Column distance: Wasserstein-" << WASSERSTEIN_ORDER << endl;
     logProgress("Initializing MSA program...");
     auto programStart = std::chrono::steady_clock::now();
     

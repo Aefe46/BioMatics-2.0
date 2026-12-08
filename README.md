@@ -2,7 +2,7 @@
 
 BioMatics 2.0 builds on the original BioMatics (https://github.com/celalgurlek0/BioMatics).
 
-**Column distance (new in 2.0):** two alignment columns are compared with the exact Wasserstein distance between their residue distributions. The ground distance between residues comes from the standard BLOSUM62 matrix, d(a,b) = sqrt(s(a,a) + s(b,b) - 2 s(a,b)), scaled to [0, 1]; a gap is at distance 1 from every residue. Choose the order with `--wasserstein 1` (default, Earth Mover's Distance) or `--wasserstein 2` (Wasserstein-2: transport cost is the squared distance, so moving mass between very different residues costs disproportionately more).
+**Wasserstein-2 (new in 2.0):** everything works exactly as in 1.0 (same cost matrix, same transport, same scoring); the only addition is the `--wasserstein` option. `--wasserstein 1` (default) is the original EMD and gives results identical to 1.0. `--wasserstein 2` uses the same matrix and transport plan but squares each cost (keeping its sign) and takes the square root of the total, so moving mass between very different residues costs disproportionately more.
 
 **BioMatics 1.0 is kept too:** the unchanged 1.0 source is in [biomatics_1.0/](biomatics_1.0/), so results can be compared. The web interface in `otomasyon/` lets you choose 1.0 or 2.0 for each run.
 
