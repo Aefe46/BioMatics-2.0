@@ -12,9 +12,8 @@ UniProt kimliği → sorgu proteini → akraba grubu (UniRef kümesi ya da özel
 Linux gerekiyor (Ubuntu, Windows'ta WSL ya da okul sunucusu). İnternet bağlantısı şart.
 
 ```bash
-sudo apt install -y g++ python3-pip     # yoksa
-cd otomasyon
-bash kurulum.sh                          # Python paketleri + reponun kökündeki BioMatics'i derler
+sudo apt install -y git g++ python3-pip     # yoksa
+git clone https://github.com/Aefe46/BioMatics-2.0 && cd BioMatics-2.0/otomasyon && bash kurulum.sh
 ```
 
 ## Kullanım

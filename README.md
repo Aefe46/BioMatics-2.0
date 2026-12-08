@@ -1,4 +1,8 @@
-## BioMatics MSA
+## BioMatics 2.0 MSA
+
+BioMatics 2.0 builds on the original BioMatics (https://github.com/celalgurlek0/BioMatics).
+
+**Automation:** the `otomasyon/` folder fetches related protein sequences from the UniProt API, runs BioMatics on them and shows the alignment in a web interface. See [otomasyon/README.md](otomasyon/README.md).
 
 ### 1) Requirements
 - Windows 10+ (PowerShell) or Linux/macOS (bash)
