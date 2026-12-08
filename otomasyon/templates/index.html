@@ -7,6 +7,28 @@
   {% if hata %}<div class="hata-kutu">{{ hata }}</div>{% endif %}
 
   <form method="post" action="/baslat">
+    {% set surum = form.get('surum', ayar.surum) %}
+    <fieldset class="surum-secimi">
+      <legend>BioMatics sürümü</legend>
+      <label class="surum-secenek">
+        <input type="radio" name="surum" value="1.0" {% if surum == '1.0' %}checked{% endif %}>
+        <span><b>BioMatics 1.0</b><span class="ipucu">Yayımlanmış sürüm, hiç değiştirilmeden.</span></span>
+      </label>
+      <label class="surum-secenek">
+        <input type="radio" name="surum" value="2.0" {% if surum == '2.0' %}checked{% endif %}>
+        <span><b>BioMatics 2.0</b><span class="ipucu">Gerçek BLOSUM62, tam en ucuz taşıma, Wasserstein-1 ya da -2.</span></span>
+      </label>
+    </fieldset>
+    <div id="w-alani" class="w-alani" {% if surum != '2.0' %}hidden{% endif %}>
+      <label for="wasserstein">2.0'ın sütun mesafesi</label>
+      {% set w = form.get('wasserstein', ayar.wasserstein|string) %}
+      <select id="wasserstein" name="wasserstein">
+        <option value="1" {% if w == '1' %}selected{% endif %}>Wasserstein-1 (EMD)</option>
+        <option value="2" {% if w == '2' %}selected{% endif %}>Wasserstein-2</option>
+      </select>
+      <div class="ipucu">BioMatics iki sütunu karşılaştırırken bunu kullanır. W2 çok farklı harfler arasındaki taşımayı daha ağır cezalandırır.</div>
+    </div>
+
     <div class="izgara">
       <div>
         <label for="kimlik">UniProt kimliği</label>
@@ -67,15 +89,6 @@
           <div class="ipucu">2 = sorgunun iki katından uzun olanlar atılır.</div>
         </div>
         <div>
-          <label for="wasserstein">Sütun mesafesi</label>
-          {% set w = form.get('wasserstein', ayar.wasserstein|string) %}
-          <select id="wasserstein" name="wasserstein">
-            <option value="1" {% if w == '1' %}selected{% endif %}>Wasserstein-1 (EMD)</option>
-            <option value="2" {% if w == '2' %}selected{% endif %}>Wasserstein-2</option>
-          </select>
-          <div class="ipucu">BioMatics iki sütunu karşılaştırırken bunu kullanır. W2 çok farklı harfler arasındaki taşımayı daha ağır cezalandırır.</div>
-        </div>
-        <div>
           <label><input type="checkbox" name="biomatics" {% if not form or form.get('biomatics') == 'on' %}checked{% endif %}> BioMatics'i çalıştır</label>
           <div class="ipucu">Kapalıysa sadece akrabalar toplanır ve input.fasta hazırlanır.</div>
         </div>
@@ -115,6 +128,9 @@
     e.preventDefault();
     document.getElementById('kimlik').value = 'P68871';
   });
+  document.querySelectorAll('input[name=surum]').forEach(r => r.addEventListener('change', () => {
+    document.getElementById('w-alani').hidden = r.value !== '2.0';
+  }));
   const arama = document.getElementById('arama');
   arama.addEventListener('change', () => {
     document.getElementById('sorgu-alani').style.display = arama.value === 'sorgu' ? '' : 'none';

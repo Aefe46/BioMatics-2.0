@@ -110,6 +110,7 @@ def baslat():
             "min_uzunluk_orani": float(f.get("min_oran", AYAR["min_uzunluk_orani"])),
             "max_uzunluk_orani": float(f.get("max_oran", AYAR["max_uzunluk_orani"])),
             "biomatics_calistir": f.get("biomatics") == "on",
+            "surum": "1.0" if f.get("surum") == "1.0" else "2.0",
             "wasserstein": 2 if f.get("wasserstein") == "2" else 1,
         }
     except ValueError:

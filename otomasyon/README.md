@@ -30,7 +30,8 @@ python3 pipeline.py P68871                          # UniRef50 kümesi, sadece S
 python3 pipeline.py P68871 --kume 90 --max-dizi 30
 python3 pipeline.py P68871 --sorgu "family:globin AND organism_id:9606"
 python3 pipeline.py P68871 --hepsi                  # TrEMBL kayıtları da
-python3 pipeline.py P68871 --wasserstein 2          # BioMatics sütunları W2 ile karşılaştırsın
+python3 pipeline.py P68871 --wasserstein 2          # BioMatics 2.0, sütunları W2 ile karşılaştırsın
+python3 pipeline.py P68871 --surum 1.0              # yayımlanmış BioMatics 1.0 ile hizala
 python3 pipeline.py --help                          # bütün ayarlar
 ```
 
@@ -63,7 +64,8 @@ UniProt'un API'si etiketlere göre arama yapıyor, dizi benzerliği araması yap
 | En fazla aday | 500 | UniProt'tan istenen en fazla kayıt; hepsi sorguyla karşılaştırılır. |
 | En az benzerlik | %30 | Bunun altı genelde güvenilir akraba sayılmaz. |
 | En fazla dizi | 20 | BioMatics yavaş: 20 dizi, 150 harf yaklaşık 40 saniye. |
-| Sütun mesafesi | Wasserstein-1 | BioMatics iki sütunu karşılaştırırken kullanır. `--wasserstein 2` ile Wasserstein-2: çok farklı harfler arasındaki taşıma daha ağır cezalandırılır. |
+| BioMatics sürümü | 2.0 | Arayüzün en üstünden ya da `--surum` ile seçilir. 1.0, yayımlanmış sürümün hiç değiştirilmemiş kodu (`../biomatics_1.0/`); kurulum ikisini de derler. |
+| Sütun mesafesi (sadece 2.0) | Wasserstein-1 | BioMatics iki sütunu karşılaştırırken kullanır. `--wasserstein 2` ile Wasserstein-2: çok farklı harfler arasındaki taşıma daha ağır cezalandırılır. |
 | Uzunluk aralığı | sorgunun 0,5–2 katı | Çok kısa parçalar ve çok uzun, başka bölgeler içeren proteinler hizalamayı bozar. |
 
 Süzgeç sırası: sorgunun kendisi, aynı dizi daha önce alındı mı, BioMatics'in tanımadığı harf (X, U, B, Z), uzunluk, benzerlik, sınır doldu mu.

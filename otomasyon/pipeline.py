@@ -41,7 +41,9 @@ BURADA = os.path.dirname(os.path.abspath(__file__))
 
 # Varsayılan ayarlar. Hepsi komut satırından ya da arayüzden değiştirilebilir.
 VARSAYILAN = {
-    "biomatics": os.path.join(BURADA, "bin", "biomatics"),
+    "biomatics": os.path.join(BURADA, "bin", "biomatics"),          # BioMatics 2.0
+    "biomatics_1": os.path.join(BURADA, "bin", "biomatics-1.0"),    # BioMatics 1.0 (yayımlanmış sürüm)
+    "surum": "2.0",             # hangi BioMatics: "1.0" ya da "2.0"
     "runs_dir": os.path.join(BURADA, "runs"),
     "arama": "uniref50",        # uniref50, uniref90, uniref100 ya da sorgu
     "ozel_sorgu": "",           # arama == "sorgu" ise kullanılan UniProt sorgusu
@@ -53,7 +55,7 @@ VARSAYILAN = {
     "max_uzunluk_orani": 2.0,   # sorgunun iki katından uzun diziler atılır
     "cpu": os.cpu_count() or 1,
     "biomatics_calistir": True,
-    "wasserstein": 1,           # BioMatics'in sütun mesafesi: 1 (W1, EMD) ya da 2 (W2)
+    "wasserstein": 1,           # sadece 2.0: sütun mesafesi 1 (W1, EMD) ya da 2 (W2)
     "biomatics_zaman_asimi": 3600,
 }
 
@@ -229,12 +231,17 @@ def yeni_klasor(ayar, ad):
 
 def biomatics_calistir(klasor, ayar):
     """BioMatics input.fasta'yı bulunduğu klasörde aradığı için onu iş klasörünün içinde çalıştırıyoruz."""
-    exe = ayar["biomatics"]
+    if ayar["surum"] == "1.0":
+        exe = ayar["biomatics_1"]
+        komut = [exe]  # 1.0 seçenek almıyor
+    else:
+        exe = ayar["biomatics"]
+        komut = [exe, "--wasserstein", str(ayar["wasserstein"])]
     if not os.path.isfile(exe):
-        raise RuntimeError(f"BioMatics bulunamadı: {exe}. README'deki kurulum adımına bakın.")
+        raise RuntimeError(f"BioMatics {ayar['surum']} bulunamadı: {exe}. README'deki kurulum adımına bakın.")
     ortam = dict(os.environ, OMP_NUM_THREADS=str(ayar["cpu"]))
     with open(os.path.join(klasor, "biomatics_konsol.txt"), "w") as log:
-        sonuc = subprocess.run([exe, "--wasserstein", str(ayar["wasserstein"])], cwd=klasor, stdout=log, stderr=subprocess.STDOUT,
+        sonuc = subprocess.run(komut, cwd=klasor, stdout=log, stderr=subprocess.STDOUT,
                                env=ortam, timeout=ayar["biomatics_zaman_asimi"])
     if sonuc.returncode != 0:
         raise RuntimeError("BioMatics hata ile bitti. Ayrıntı: biomatics_konsol.txt")
@@ -285,7 +292,9 @@ def rapor_yaz(klasor, rapor):
         f"En az benzerlik   : %{a['min_benzerlik']:g}",
         f"Uzunluk aralığı   : sorgunun {a['min_uzunluk_orani']:g} ile {a['max_uzunluk_orani']:g} katı",
         f"En fazla dizi     : {a['max_dizi']}",
-        f"Sütun mesafesi    : Wasserstein-{a['wasserstein']}",
+        f"BioMatics sürümü  : {a['surum']}",
+        f"Sütun mesafesi    : " + ("1.0'ın kendi hesabı (EMD)" if a["surum"] == "1.0"
+                                   else f"Wasserstein-{a['wasserstein']}"),
         "",
         f"UniProt'tan gelen : {s['aday']} aday",
         f"Seçilen akraba    : {s['secilen']}",
@@ -313,6 +322,8 @@ def hatti_calistir(metin, ayar=None, klasor=None, istemci=None):
     kimlik = kimligi_oku(metin)
     if ayar["arama"] not in ("uniref50", "uniref90", "uniref100", "sorgu"):
         raise ValueError("Arama türü uniref50, uniref90, uniref100 ya da sorgu olmalı.")
+    if ayar["surum"] not in ("1.0", "2.0"):
+        raise ValueError("BioMatics sürümü 1.0 ya da 2.0 olmalı.")
     if ayar["wasserstein"] not in (1, 2):
         raise ValueError("Wasserstein derecesi 1 ya da 2 olmalı.")
     if klasor is None:
@@ -327,7 +338,7 @@ def hatti_calistir(metin, ayar=None, klasor=None, istemci=None):
         "sorgu": {"kimlik": kimlik},
         "ayarlar": {k: ayar[k] for k in ("arama", "ozel_sorgu", "sadece_incelenmis", "max_aday",
                                          "min_benzerlik", "max_dizi", "min_uzunluk_orani",
-                                         "max_uzunluk_orani", "cpu", "wasserstein")},
+                                         "max_uzunluk_orani", "cpu", "surum", "wasserstein")},
         "sayilar": {"aday": 0, "secilen": 0},
         "sureler": {},
         "adaylar": [],
@@ -439,8 +450,10 @@ def main():
     p.add_argument("--cpu", type=int, default=VARSAYILAN["cpu"])
     p.add_argument("--biomatics", default=VARSAYILAN["biomatics"])
     p.add_argument("--runs-dir", default=VARSAYILAN["runs_dir"])
+    p.add_argument("--surum", choices=["1.0", "2.0"], default=VARSAYILAN["surum"],
+                   help="Hangi BioMatics: 1.0 (yayımlanmış) ya da 2.0. Varsayılan 2.0")
     p.add_argument("--wasserstein", type=int, choices=[1, 2], default=VARSAYILAN["wasserstein"],
-                   help="BioMatics'in sütun mesafesi: 1 = Wasserstein-1 (EMD), 2 = Wasserstein-2. Varsayılan 1")
+                   help="Sadece 2.0: sütun mesafesi 1 = Wasserstein-1 (EMD), 2 = Wasserstein-2. Varsayılan 1")
     p.add_argument("--biomatics-yok", action="store_true", help="Sadece dizileri topla, BioMatics'i çalıştırma")
     a = p.parse_args()
 
@@ -450,7 +463,7 @@ def main():
         "sadece_incelenmis": not a.hepsi, "max_aday": a.max_aday, "min_benzerlik": a.min_benzerlik,
         "max_dizi": a.max_dizi, "min_uzunluk_orani": a.min_oran, "max_uzunluk_orani": a.max_oran,
         "cpu": a.cpu, "biomatics": a.biomatics, "runs_dir": a.runs_dir,
-        "biomatics_calistir": not a.biomatics_yok, "wasserstein": a.wasserstein,
+        "biomatics_calistir": not a.biomatics_yok, "surum": a.surum, "wasserstein": a.wasserstein,
     }
     try:
         klasor = hatti_calistir(metin, ayar)
