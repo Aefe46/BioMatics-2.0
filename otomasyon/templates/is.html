@@ -126,7 +126,8 @@ function ozetCiz(d, r) {
   document.getElementById("alt-baslik").textContent =
     [r.sorgu.ad, r.sorgu.organizma, r.grup, r.uniprot_surumu ? "UniProt " + r.uniprot_surumu : null,
      r.ayarlar.sadece_incelenmis ? "sadece Swiss-Prot" : "Swiss-Prot + TrEMBL",
-     `en az %${r.ayarlar.min_benzerlik} benzerlik`, `en fazla ${r.ayarlar.max_dizi} akraba`].filter(Boolean).join(" · ");
+     `en az %${r.ayarlar.min_benzerlik} benzerlik`, `en fazla ${r.ayarlar.max_dizi} akraba`,
+     r.ayarlar.wasserstein ? `Wasserstein-${r.ayarlar.wasserstein}` : null].filter(Boolean).join(" · ");
 }
 
 function adaylariCiz(r) {

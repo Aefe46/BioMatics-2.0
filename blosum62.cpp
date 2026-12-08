@@ -1,5 +1,6 @@
 #include "blosum62.h"
 #include <iostream>
+#include <algorithm>
 
 // Forward declarations for logging functions
 void logDebug(const std::string& message);
@@ -99,4 +100,61 @@ std::vector<std::vector<double>> getRealBlosumLogOddsMatrix() {
         logError("Unknown error in getRealBlosumLogOddsMatrix");
         throw;
     }
+}
+
+const std::vector<std::vector<double>>& getBlosum62Scores() {
+    // Rows/columns in the NCBI order below; remapped to AA order on first use.
+    static const char* NCBI_ORDER = "ARNDCQEGHILKMFPSTWYV";
+    static const int NCBI[20][20] = {
+        { 4,-1,-2,-2, 0,-1,-1, 0,-2,-1,-1,-1,-1,-2,-1, 1, 0,-3,-2, 0},
+        {-1, 5, 0,-2,-3, 1, 0,-2, 0,-3,-2, 2,-1,-3,-2,-1,-1,-3,-2,-3},
+        {-2, 0, 6, 1,-3, 0, 0, 0, 1,-3,-3, 0,-2,-3,-2, 1, 0,-4,-2,-3},
+        {-2,-2, 1, 6,-3, 0, 2,-1,-1,-3,-4,-1,-3,-3,-1, 0,-1,-4,-3,-3},
+        { 0,-3,-3,-3, 9,-3,-4,-3,-3,-1,-1,-3,-1,-2,-3,-1,-1,-2,-2,-1},
+        {-1, 1, 0, 0,-3, 5, 2,-2, 0,-3,-2, 1, 0,-3,-1, 0,-1,-2,-1,-2},
+        {-1, 0, 0, 2,-4, 2, 5,-2, 0,-3,-3, 1,-2,-3,-1, 0,-1,-3,-2,-2},
+        { 0,-2, 0,-1,-3,-2,-2, 6,-2,-4,-4,-2,-3,-3,-2, 0,-2,-2,-3,-3},
+        {-2, 0, 1,-1,-3, 0, 0,-2, 8,-3,-3,-1,-2,-1,-2,-1,-2,-2, 2,-3},
+        {-1,-3,-3,-3,-1,-3,-3,-4,-3, 4, 2,-3, 1, 0,-3,-2,-1,-3,-1, 3},
+        {-1,-2,-3,-4,-1,-2,-3,-4,-3, 2, 4,-2, 2, 0,-3,-2,-1,-2,-1, 1},
+        {-1, 2, 0,-1,-3, 1, 1,-2,-1,-3,-2, 5,-1,-3,-1, 0,-1,-3,-2,-2},
+        {-1,-1,-2,-3,-1, 0,-2,-3,-2, 1, 2,-1, 5, 0,-2,-1,-1,-1,-1, 1},
+        {-2,-3,-3,-3,-2,-3,-3,-3,-1, 0, 0,-3, 0, 6,-4,-2,-2, 1, 3,-1},
+        {-1,-2,-2,-1,-3,-1,-1,-2,-2,-3,-3,-1,-2,-4, 7,-1,-1,-4,-3,-2},
+        { 1,-1, 1, 0,-1, 0, 0, 0,-1,-2,-2, 0,-1,-2,-1, 4, 1,-3,-2,-2},
+        { 0,-1, 0,-1,-1,-1,-1,-2,-2,-1,-1,-1,-1,-2,-1, 1, 5,-2,-2, 0},
+        {-3,-3,-4,-4,-2,-2,-3,-2,-2,-3,-2,-3,-1, 1,-4,-3,-2,11, 2,-3},
+        {-2,-2,-2,-3,-2,-1,-2,-3, 2,-1,-1,-2,-1, 3,-3,-2,-2, 2, 7,-1},
+        { 0,-3,-3,-3,-1,-2,-2,-3,-3, 3, 1,-2, 1,-1,-2,-2, 0,-3,-1, 4}
+    };
+    static const std::vector<std::vector<double>> scores = [] {
+        int pos[20];
+        for (int i = 0; i < 20; ++i)
+            pos[i] = static_cast<int>(std::string(NCBI_ORDER).find(AA[i]));
+        std::vector<std::vector<double>> s(20, std::vector<double>(20));
+        for (int i = 0; i < 20; ++i)
+            for (int j = 0; j < 20; ++j)
+                s[i][j] = NCBI[pos[i]][pos[j]];
+        return s;
+    }();
+    return scores;
+}
+
+const std::vector<std::vector<double>>& getAminoAcidDistanceMatrix() {
+    static const std::vector<std::vector<double>> dist = [] {
+        const auto& s = getBlosum62Scores();
+        std::vector<std::vector<double>> d(AA_SIZE, std::vector<double>(AA_SIZE, 1.0));
+        double dmax = 0.0;
+        for (int i = 0; i < 20; ++i)
+            for (int j = 0; j < 20; ++j) {
+                d[i][j] = std::sqrt(s[i][i] + s[j][j] - 2.0 * s[i][j]);
+                dmax = std::max(dmax, d[i][j]);
+            }
+        for (int i = 0; i < 20; ++i)
+            for (int j = 0; j < 20; ++j)
+                d[i][j] /= dmax;
+        d[AA_SIZE - 1][AA_SIZE - 1] = 0.0;  // gap to gap; gap to residue stays 1
+        return d;
+    }();
+    return dist;
 }

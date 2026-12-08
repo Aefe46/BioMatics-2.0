@@ -67,6 +67,15 @@
           <div class="ipucu">2 = sorgunun iki katından uzun olanlar atılır.</div>
         </div>
         <div>
+          <label for="wasserstein">Sütun mesafesi</label>
+          {% set w = form.get('wasserstein', ayar.wasserstein|string) %}
+          <select id="wasserstein" name="wasserstein">
+            <option value="1" {% if w == '1' %}selected{% endif %}>Wasserstein-1 (EMD)</option>
+            <option value="2" {% if w == '2' %}selected{% endif %}>Wasserstein-2</option>
+          </select>
+          <div class="ipucu">BioMatics iki sütunu karşılaştırırken bunu kullanır. W2 çok farklı harfler arasındaki taşımayı daha ağır cezalandırır.</div>
+        </div>
+        <div>
           <label><input type="checkbox" name="biomatics" {% if not form or form.get('biomatics') == 'on' %}checked{% endif %}> BioMatics'i çalıştır</label>
           <div class="ipucu">Kapalıysa sadece akrabalar toplanır ve input.fasta hazırlanır.</div>
         </div>
