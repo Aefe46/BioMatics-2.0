@@ -1,12 +1,4 @@
-## BioMatics 2.0 MSA
-
-BioMatics 2.0 builds on the original BioMatics (https://github.com/celalgurlek0/BioMatics).
-
-**Wasserstein-2 (new in 2.0):** everything works exactly as in 1.0 (same cost matrix, same transport, same scoring); the only addition is the `--wasserstein` option. `--wasserstein 1` (default) is the original EMD and gives results identical to 1.0. `--wasserstein 2` uses the same matrix and transport plan but squares each cost (keeping its sign) and takes the square root of the total, so moving mass between very different residues costs disproportionately more.
-
-**BioMatics 1.0 is kept too:** the unchanged 1.0 source is in [biomatics_1.0/](biomatics_1.0/), so results can be compared. The web interface in `otomasyon/` lets you choose 1.0 or 2.0 for each run.
-
-**Automation:** the `otomasyon/` folder fetches related protein sequences from the UniProt API, runs BioMatics on them and shows the alignment in a web interface. See [otomasyon/README.md](otomasyon/README.md).
+## BioMatics MSA
 
 ### 1) Requirements
 - Windows 10+ (PowerShell) or Linux/macOS (bash)

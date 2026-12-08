@@ -3,6 +3,7 @@ build/
 out/
 cmake-build-*/
 CMakeFiles/
+venv/
 CMakeCache.txt
 cmake_install.cmake
 Makefile
@@ -33,6 +34,7 @@ Makefile
 *.out
 *.app
 msa_exec
+msa_program
 
 # IDE files
 .vscode/
