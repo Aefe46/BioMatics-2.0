@@ -4,18 +4,39 @@
 #include <unordered_map>
 #include <cmath>
 
-/**
- * Amino-acid alphabet used throughout (20 residues + gap '-')
- */
+/*
+internetten alınan hazır blosum62 verisi, gap ler sıkıntı mesele
+*/
+
+// Standart BLOSUM62 (NCBI/Biopython)
+// A C D E F G H I K L M N P Q R S T V W Y - (gap: aa ile -4, gap-gap +1; ??? soru)
+// sayı > 0 ise yüksek yakınlık, < 0 ise düşük yakınlık (önemli)
+static const int BLOSUM62_TABLE[21][21] = {
+    {  4,  0, -2, -1, -2,  0, -2, -1, -1, -1, -1, -2, -1, -1, -1,  1,  0,  0, -3, -2, -4},  // A
+    {  0,  9, -3, -4, -2, -3, -3, -1, -3, -1, -1, -3, -3, -3, -3, -1, -1, -1, -2, -2, -4},  // C
+    { -2, -3,  6,  2, -3, -1, -1, -3, -1, -4, -3,  1, -1,  0, -2,  0, -1, -3, -4, -3, -4},  // D
+    { -1, -4,  2,  5, -3, -2,  0, -3,  1, -3, -2,  0, -1,  2,  0,  0, -1, -2, -3, -2, -4},  // E
+    { -2, -2, -3, -3,  6, -3, -1,  0, -3,  0,  0, -3, -4, -3, -3, -2, -2, -1,  1,  3, -4},  // F
+    {  0, -3, -1, -2, -3,  6, -2, -4, -2, -4, -3,  0, -2, -2, -2,  0, -2, -3, -2, -3, -4},  // G
+    { -2, -3, -1,  0, -1, -2,  8, -3, -1, -3, -2,  1, -2,  0,  0, -1, -2, -3, -2,  2, -4},  // H
+    { -1, -1, -3, -3,  0, -4, -3,  4, -3,  2,  1, -3, -3, -3, -3, -2, -1,  3, -3, -1, -4},  // I
+    { -1, -3, -1,  1, -3, -2, -1, -3,  5, -2, -1,  0, -1,  1,  2,  0, -1, -2, -3, -2, -4},  // K
+    { -1, -1, -4, -3,  0, -4, -3,  2, -2,  4,  2, -3, -3, -2, -2, -2, -1,  1, -2, -1, -4},  // L
+    { -1, -1, -3, -2,  0, -3, -2,  1, -1,  2,  5, -2, -2,  0, -1, -1, -1,  1, -1, -1, -4},  // M
+    { -2, -3,  1,  0, -3,  0,  1, -3,  0, -3, -2,  6, -2,  0,  0,  1,  0, -3, -4, -2, -4},  // N
+    { -1, -3, -1, -1, -4, -2, -2, -3, -1, -3, -2, -2,  7, -1, -2, -1, -1, -2, -4, -3, -4},  // P
+    { -1, -3,  0,  2, -3, -2,  0, -3,  1, -2,  0,  0, -1,  5,  1,  0, -1, -2, -2, -1, -4},  // Q
+    { -1, -3, -2,  0, -3, -2,  0, -3,  2, -2, -1,  0, -2,  1,  5, -1, -1, -3, -3, -2, -4},  // R
+    {  1, -1,  0,  0, -2,  0, -1, -2,  0, -2, -1,  1, -1,  0, -1,  4,  1, -2, -3, -2, -4},  // S
+    {  0, -1, -1, -1, -2, -2, -2, -1, -1, -1, -1,  0, -1, -1, -1,  1,  5,  0, -2, -2, -4},  // T
+    {  0, -1, -3, -2, -1, -3, -3,  3, -2,  1,  1, -3, -2, -2, -3, -2,  0,  4, -3, -1, -4},  // V
+    { -3, -2, -4, -3,  1, -2, -2, -3, -3, -2, -1, -4, -4, -2, -3, -3, -2, -3, 11,  2, -4},  // W
+    { -2, -2, -3, -2,  3, -3,  2, -1, -2, -1, -1, -2, -3, -1, -2, -2, -2, -1,  2,  7, -4},  // Y
+    { -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4,  1},  // -
+};
+
 extern const std::vector<char> AA;
 extern const int AA_SIZE;
-
 constexpr double EPSILON = 1e-4;
 
-/**
- * Construct a BLOSUM-inspired log-odds cost matrix over the AA alphabet.
- * The matrix is derived from background frequencies and simple pair modeling,
- * including a gap symbol '-'. Values approximate dissimilarity (higher = less similar).
- * @return AA_SIZE x AA_SIZE matrix of log-odds costs
- */
-std::vector<std::vector<double>> getRealBlosumLogOddsMatrix();
+const std::vector<std::vector<double>>& getRealBlosumLogOddsMatrix();

@@ -25,7 +25,7 @@
 #include <omp.h>
 #endif
 #include "blosum62.h"
-#include "emd_solver.h"
+#include "wasserstein2_solver.h"
 #include "fasta_reader.h"
 #include "output_writer.h"
 
@@ -33,6 +33,16 @@ using namespace std;
 
 // Global log file stream
 ofstream logFile;
+
+//w2 ye geçildiğinden dolayı gereken bir fonksiyon(??? soru)
+static double w2Max() {
+    static const double v = [] {
+        double mx = 0.0;
+        for (const auto& r : getW2GroundDistance()) for (double x : r) mx = std::max(mx, x);
+        return mx;
+    }();
+    return v;
+}
 
 // Debug utility functions with file logging
 void initializeLogFile() {
@@ -357,6 +367,7 @@ vector<vector<double>> computeDistanceMatrix(const vector<string>& seqs) {
         int N = seqs.size();
         vector<vector<double>> D(N, vector<double>(N, 0.0));
         
+        /*
         // Precompute one-hot EMD lookup: tanh(max(cost[i][j], -3.5)) for AA indices
         static vector<vector<double>> emd_lookup;
         if (emd_lookup.empty()) {
@@ -371,8 +382,10 @@ vector<vector<double>> computeDistanceMatrix(const vector<string>& seqs) {
                 }
             }
         }
+        */
+        static vector<vector<double>> w2_lookup = getW2GroundDistance(); // Use W2 ground distance for one-hot EMD lookup
         
-        logDebug("Computing pairwise EMD distances (one-hot lookup)");
+        logDebug("Computing pairwise W2 distances (one-hot lookup)");
         // Build list of unique (i,j) pairs with i < j to parallelize safely
         vector<pair<int,int>> pairs;
         pairs.reserve((static_cast<long long>(N) * (N - 1)) / 2);
@@ -397,7 +410,7 @@ vector<vector<double>> computeDistanceMatrix(const vector<string>& seqs) {
                     if (ita == AA_INDEX.end() || itb == AA_INDEX.end()) {
                         sum_emd += EMD_ERROR; // identical behavior when distribution is invalid
                     } else {
-                        sum_emd += emd_lookup[ita->second][itb->second];
+                        sum_emd += w2_lookup[ita->second][itb->second];
                     }
                 }
                 double value = L ? (sum_emd / L) : EMD_ERROR;
@@ -571,10 +584,10 @@ pair<double, vector<pair<char, char>>> align(const vector<vector<double>>& A, co
                 double go = (go_vec_A[i - 1] + go_vec_B[j - 1]) / 2.0;
                 double ge = (ge_vec_A[i - 1] + ge_vec_B[j - 1]) / 2.0;
 
-                double emd_raw = calculateEMD(A[i - 1], B[j - 1]);
+                double emd_raw = calculateW2(A[i - 1], B[j - 1]) / w2Max();;               // 0..1
                 char a_con = pickStrongConsensus(A[i - 1]);
                 char b_con = pickStrongConsensus(B[j - 1]);
-                double consensus_bonus = (a_con == b_con) ? -3.0 : 0.0;
+                double consensus_bonus = (a_con == b_con && a_con != '-') ? 0.3 : 0.0;   //w2 ye geçildiğinden ötürü değişiklik (??? soru)
 
                 double emd = -emd_raw + consensus_bonus;
 
@@ -708,14 +721,14 @@ double computeCSScore(const vector<string>& aligned) {
 
         bool similar = true;
         for (int j = 1; j < n; ++j) {
-            char cj = aligned[j][i];
+            char cj = aligned[j][i];    
             if (cj == '-' || AA_INDEX.find(cj) == AA_INDEX.end()) {
                 similar = false;
                 break;
             }
             int cj_idx = AA_INDEX[cj];
             double blosum_score = blosum[ref_idx][cj_idx];
-            if (blosum_score < -3.0) {
+            if (blosum_score < 0) { // yeni blosum  tablosundan gelen bir değişim (??? soru)
                 similar = false;
                 break;
             }
@@ -736,7 +749,7 @@ double computeCSScore(const vector<string>& aligned) {
  * @param debug If true, prints matched vs total pair counts
  * @return Fraction of matching residue pairs across all columns
  */
-double computeSPSScore(const vector<string>& aligned, double threshold = -3.0, bool use_blosum = true, bool debug = false) {
+double computeSPSScore(const vector<string>& aligned, double threshold = 0.0, bool use_blosum = true, bool debug = false) {
     int n = aligned.size();
     if (n < 2) return 0.0;
 
@@ -860,7 +873,7 @@ if (GLOBAL_DIST_READY) {
         }
     }
     try {
-        writeCSV(dist, "emd_distance_matrix.csv"); // preserve previous side-effect
+        writeCSV(dist, "w2_distance_matrix.csv"); // preserve previous side-effect
     } catch (...) {
         // Ignore write failures here to match robustness of original pipeline
     }
@@ -908,29 +921,10 @@ return best;
 }
 
 
-int main(int argc, char** argv) {
-    // Options: --wasserstein 1|2 (also --wasserstein=1|2). Default 1.
-    for (int i = 1; i < argc; ++i) {
-        string arg = argv[i];
-        string value;
-        if (arg == "--wasserstein" && i + 1 < argc) value = argv[++i];
-        else if (arg.rfind("--wasserstein=", 0) == 0) value = arg.substr(14);
-        else {
-            cerr << "Unknown option: " << arg << "\nUsage: " << argv[0] << " [--wasserstein 1|2]\n";
-            return 2;
-        }
-        if (value != "1" && value != "2") {
-            cerr << "--wasserstein must be 1 or 2, got: " << value << "\n";
-            return 2;
-        }
-        WASSERSTEIN_ORDER = stoi(value);
-    }
-
+int main() {
     // Initialize log file first
     initializeLogFile();
     logInfo("Starting Multiple Sequence Alignment (MSA) program");
-    logInfo("Column distance: Wasserstein-" + to_string(WASSERSTEIN_ORDER));
-    cout << "Column distance: Wasserstein-" << WASSERSTEIN_ORDER << endl;
     logProgress("Initializing MSA program...");
     auto programStart = std::chrono::steady_clock::now();
     
@@ -1069,7 +1063,7 @@ int main(int argc, char** argv) {
         // Compute and log final alignment statistics
         try {
             double cs_score = computeCSScore(final.aligned);
-            double sps_score = computeSPSScore(final.aligned, -3.0, true, false); // Disable verbose output
+            double sps_score = computeSPSScore(final.aligned, 0.0, true, false); // Disable verbose output
             logInfo("Final alignment statistics:");
             logInfo("- Column similarity score: " + to_string(cs_score));
             logInfo("- Sum-of-pairs score: " + to_string(sps_score));
@@ -1112,4 +1106,3 @@ int main(int argc, char** argv) {
         return 1;
     }
 }
-
