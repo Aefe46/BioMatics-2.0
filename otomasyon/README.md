@@ -13,7 +13,7 @@ Linux gerekiyor (Ubuntu, Windows'ta WSL ya da okul sunucusu). İnternet bağlant
 
 ```bash
 sudo apt install -y git g++ python3-pip     # yoksa
-git clone https://github.com/Aefe46/BioMatics-2.0 && cd BioMatics-2.0/otomasyon && bash kurulum.sh
+git clone https://github.com/HumanAI-Devs/BioMatics-2.0 && cd BioMatics-2.0/otomasyon && bash kurulum.sh
 ```
 
 ## Kullanım
